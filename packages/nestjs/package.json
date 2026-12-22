@@ -3,6 +3,21 @@
   "version": "0.1.0",
   "description": "Generate a Postman collection from a running NestJS app",
   "license": "MIT",
+  "author": "Nilush Ruchira",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NilushRuchira/postman-collection-create.git",
+    "directory": "packages/nestjs"
+  },
+  "homepage": "https://github.com/NilushRuchira/postman-collection-create#readme",
+  "bugs": "https://github.com/NilushRuchira/postman-collection-create/issues",
+  "keywords": [
+    "postman",
+    "postman-collection",
+    "nestjs",
+    "api",
+    "nestjs-module"
+  ],
   "type": "commonjs",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -13,7 +28,8 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "prepack": "pnpm build"
   },
   "dependencies": {
     "postman-collection-create-core": "workspace:*"
