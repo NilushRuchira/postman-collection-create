@@ -2,17 +2,15 @@
 
 Generate a Postman collection from a codebase, without running it, or from an OpenAPI (Swagger) file. NestJS is the first supported framework.
 
-> Status: early development. Not published to npm yet.
+> Status: early development. Options and output may change between 0.x versions.
 
 ## Try it
 
-Requires Node.js 22 or later and pnpm.
+Requires Node.js 22 or later.
 
 ```sh
-pnpm install
-pnpm build
-node packages/cli/dist/bin.js path/to/nest-project
-node packages/cli/dist/bin.js path/to/openapi.yaml
+npx postman-collection-create path/to/nest-project
+npx postman-collection-create path/to/openapi.yaml
 ```
 
 This writes two files to `./postman`, ready to import into Postman: a collection and an environment. **Running it again overwrites both files**, so keep tokens and manual edits in Postman, not in these files.
@@ -31,7 +29,7 @@ This writes two files to `./postman`, ready to import into Postman: a collection
 Create an API key in your Postman account settings and set it as the `POSTMAN_API_KEY` environment variable. The workspace ID is shown in the workspace's details in Postman. Then run:
 
 ```sh
-node packages/cli/dist/bin.js path/to/nest-project --push --workspace <id>
+npx postman-collection-create path/to/nest-project --push --workspace <id>
 ```
 
 - **The collection is replaced on every push**, including scripts, saved examples and other edits made in Postman.
@@ -44,6 +42,10 @@ For Postman's EU region, set `POSTMAN_API_URL` to `https://api.eu.postman.com`.
 ## Use it inside a NestJS app
 
 The `postman-collection-create-nestjs` package takes the routes from the running app, so it also covers paths set at runtime and `RouterModule` prefixes. It works with NestJS 11 and 12, on Express and Fastify.
+
+```sh
+npm install postman-collection-create-nestjs
+```
 
 ```ts
 import { PostmanModule } from 'postman-collection-create-nestjs';
@@ -102,4 +104,4 @@ In both cases it prints a warning for anything it cannot work out.
 - `packages/nestjs`: NestJS package
 - `examples/nest-sample`: NestJS app used in tests
 
-Run `pnpm test` to build everything and run the tests. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+Run `pnpm install`, then `pnpm test` to build everything and run the tests. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
