@@ -1,0 +1,21 @@
+{
+  "name": "nest-sample",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Small NestJS app used to test the generator",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/mapped-types": "^12.0.2",
+    "@nestjs/platform-express": "^12.7.6",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  }
+}

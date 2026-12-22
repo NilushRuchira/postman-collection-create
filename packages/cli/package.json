@@ -1,0 +1,11 @@
+{
+  "name": "postman-collection-create",
+  "version": "0.1.0",
+  "description": "Generate a Postman collection from a NestJS codebase",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "postman-collection-create": "./dist/bin.js" },
+  "files": ["dist"],
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "dependencies": { "postman-collection-create-core": "workspace:*" }
+}

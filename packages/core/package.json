@@ -1,0 +1,22 @@
+{
+  "name": "postman-collection-create-core",
+  "version": "0.1.0",
+  "description": "Reads API endpoints from source code and builds Postman collections",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "ts-morph": "^29.0.1"
+  }
+}
