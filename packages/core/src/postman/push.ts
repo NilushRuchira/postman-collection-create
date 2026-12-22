@@ -1,6 +1,9 @@
 import { isRecord } from '../shared.js';
 import { GENERATED_BY, type buildCollection, type buildEnvironment } from './write.js';
 
+/** Error message for a missing, wrong or revoked key. */
+export const KEY_REJECTED = 'Postman rejected the API key';
+
 export interface PushOptions {
   apiKey: string;
   workspace: string;
@@ -119,7 +122,7 @@ function createClient(apiUrl: string, apiKey: string) {
 }
 
 function describeError(response: Response, result: unknown): string {
-  if (response.status === 401) return 'Postman rejected the API key';
+  if (response.status === 401) return KEY_REJECTED;
   const error = isRecord(result) && isRecord(result.error) ? result.error : isRecord(result) ? result : {};
   const detail = [error.message, error.detail, error.title, error.name].find((text) => typeof text === 'string');
   const wait = response.headers.get('retry-after');

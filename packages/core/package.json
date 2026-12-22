@@ -23,6 +23,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./postman": {
+      "types": "./dist/postman/index.d.ts",
+      "default": "./dist/postman/index.js"
     }
   },
   "files": [

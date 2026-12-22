@@ -70,6 +70,17 @@ Params, bodies and auth still come from the TypeScript source. Without it, reque
 
 To get the documents without writing files, call `await PostmanModule.createDocuments(app)` after `app.init()`.
 
+## Use it in VS Code
+
+The extension generates a collection from a right-click on a project folder or OpenAPI file, and can push it to Postman. It is not on the Marketplace yet. To build and install it from this repository:
+
+```sh
+pnpm install
+pnpm build
+pnpm --filter postman-collection-create-vscode run package
+code --install-extension packages/vscode/postman-collection-create-vscode-0.1.0.vsix
+```
+
 ## What it reads from NestJS source
 
 - Controllers and routes, including constants, inherited handlers, global prefix and versioning
@@ -95,13 +106,14 @@ In both cases it prints a warning for anything it cannot work out.
 
 ## Planned
 
-- VS Code extension and web app
+- Web app
 
 ## Repository
 
 - `packages/core`: NestJS scanner, OpenAPI reader and Postman writer
 - `packages/cli`: command line tool
 - `packages/nestjs`: NestJS package
+- `packages/vscode`: VS Code extension
 - `examples/nest-sample`: NestJS app used in tests
 
 Run `pnpm install`, then `pnpm test` to build everything and run the tests. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
