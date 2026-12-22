@@ -22,7 +22,24 @@ This writes two files to `./postman`, ready to import into Postman: a collection
 | `-o, --output <dir>` | Output folder | `./postman` |
 | `-n, --name <name>` | Collection name | `name` in `package.json`, or the API title |
 | `--base-url <url>` | Value of the `baseUrl` variable | port found in `listen()`, or the first server in the OpenAPI file; otherwise port 3000 on localhost |
-| `--no-env` | Skip the environment file | |
+| `--no-env` | Skip the environment | |
+| `--push` | Also upload to Postman | off |
+| `-w, --workspace <id>` | Workspace to push to | `POSTMAN_WORKSPACE_ID` |
+
+## Push to Postman
+
+Create an API key in your Postman account settings and set it as the `POSTMAN_API_KEY` environment variable. The workspace ID is shown in the workspace's details in Postman. Then run:
+
+```sh
+node packages/cli/dist/bin.js path/to/nest-project --push --workspace <id>
+```
+
+- **The collection is replaced on every push**, including scripts, saved examples and other edits made in Postman.
+- Only a collection that this tool generated is replaced. If another one has the same name, the push stops without changing anything.
+- Your environment values are kept. Only missing variables are added, so a changed `--base-url` does not reach an existing environment.
+- Collections are matched by name, so changing the name creates a new collection.
+
+For Postman's EU region, set `POSTMAN_API_URL` to `https://api.eu.postman.com`.
 
 ## What it reads from NestJS source
 
@@ -50,7 +67,6 @@ In both cases it prints a warning for anything it cannot work out.
 ## Planned
 
 - Runtime route discovery
-- Upload to Postman through its API
 - NestJS module, VS Code extension and web app
 
 ## Repository

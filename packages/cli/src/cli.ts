@@ -1,7 +1,14 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { type ApiModel, buildCollection, buildEnvironment, readOpenApi, scanNestProject } from 'postman-collection-create-core';
+import {
+  type ApiModel,
+  buildCollection,
+  buildEnvironment,
+  pushToPostman,
+  readOpenApi,
+  scanNestProject,
+} from 'postman-collection-create-core';
 
 const HELP = `Usage: postman-collection-create [source] [options]
 
@@ -14,9 +21,17 @@ Options:
   -o, --output <dir>     Output folder (default: ./postman)
   -n, --name <name>      Collection name (default: package.json name or API title)
       --base-url <url>   Value of the baseUrl variable
-      --no-env           Do not write the environment file
+      --no-env           Do not write or push the environment
+      --push             Also upload to Postman, replacing the collection from
+                         the last push. Needs POSTMAN_API_KEY to be set.
+  -w, --workspace <id>   Workspace to push to (default: POSTMAN_WORKSPACE_ID)
   -h, --help             Show this help
   -v, --version          Show the version
+
+Environment variables:
+  POSTMAN_API_KEY        Your Postman API key
+  POSTMAN_WORKSPACE_ID   Default for --workspace
+  POSTMAN_API_URL        API address, for example https://api.eu.postman.com
 `;
 
 export interface Output {
@@ -25,7 +40,11 @@ export interface Output {
 }
 
 /** Runs the command and returns the process exit code. */
-export function run(args: string[], output: Output = console): number {
+export async function run(
+  args: string[],
+  output: Output = console,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<number> {
   let parsed;
   try {
     parsed = parseArgs({
@@ -36,6 +55,8 @@ export function run(args: string[], output: Output = console): number {
         name: { type: 'string', short: 'n' },
         'base-url': { type: 'string' },
         'no-env': { type: 'boolean', default: false },
+        push: { type: 'boolean', default: false },
+        workspace: { type: 'string', short: 'w' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
       },
@@ -55,6 +76,17 @@ export function run(args: string[], output: Output = console): number {
   }
   if (positionals.length > 1) {
     output.error(`Expected one source, got ${positionals.length}\n\n${HELP}`);
+    return 2;
+  }
+
+  const apiKey = env.POSTMAN_API_KEY ?? '';
+  const workspace = values.workspace ?? env.POSTMAN_WORKSPACE_ID ?? '';
+  if (values.push && !apiKey) {
+    output.error('--push needs a Postman API key in the POSTMAN_API_KEY environment variable');
+    return 2;
+  }
+  if (values.push && !workspace) {
+    output.error('--push needs a workspace: use --workspace <id> or set POSTMAN_WORKSPACE_ID');
     return 2;
   }
 
@@ -89,8 +121,26 @@ export function run(args: string[], output: Output = console): number {
     output.log(`Wrote ${file}`);
   };
   output.log(`Found ${model.endpoints.length} requests`);
-  write('postman_collection', buildCollection(model, name));
-  if (!values['no-env']) write('postman_environment', buildEnvironment(model, name));
+  const collection = buildCollection(model, name);
+  const environment = values['no-env'] ? undefined : buildEnvironment(model, name);
+  write('postman_collection', collection);
+  if (environment) write('postman_environment', environment);
+
+  if (values.push) {
+    try {
+      await pushToPostman({
+        apiKey,
+        workspace,
+        collection,
+        ...(environment ? { environment } : {}),
+        ...(env.POSTMAN_API_URL ? { apiUrl: env.POSTMAN_API_URL } : {}),
+        onChange: (message) => output.log(message),
+      });
+    } catch (error) {
+      output.error(`Push failed: ${(error as Error).message}`);
+      return 1;
+    }
+  }
   return 0;
 }
 
