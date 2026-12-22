@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { ApiModel } from './model.js';
-import { scanNestProject } from './nestjs/scan.js';
+import { scanNestProject } from './nestjs/project.js';
 import { readOpenApi } from './openapi/read.js';
 import { projectName } from './postman/files.js';
 

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileNameFor } from '../shared.js';
 import type { buildCollection, buildEnvironment } from './write.js';
 
 /** The files for a collection and its environment, ready to compare or write. */
@@ -8,7 +9,7 @@ export function postmanFiles(
   collection: ReturnType<typeof buildCollection>,
   environment?: ReturnType<typeof buildEnvironment>,
 ) {
-  const base = collection.info.name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'collection';
+  const base = fileNameFor(collection.info.name);
   const files = [
     { suffix: 'postman_collection', value: collection },
     ...(environment ? [{ suffix: 'postman_environment', value: environment }] : []),

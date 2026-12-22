@@ -81,6 +81,20 @@ pnpm --filter postman-collection-create-vscode run package
 code --install-extension packages/vscode/postman-collection-create-vscode-0.1.0.vsix
 ```
 
+## Use it in the browser
+
+The web page turns a project folder or OpenAPI file into a collection without installing anything. The code is read in the browser tab and is never uploaded: the page's security policy blocks it from sending requests. It cannot push to Postman.
+
+It is not hosted anywhere yet. To run it locally, then open http://localhost:8080:
+
+```sh
+pnpm install
+pnpm build
+pnpm --filter postman-collection-create-web start
+```
+
+To host it, copy `packages/web/dist` to any static web server.
+
 ## What it reads from NestJS source
 
 - Controllers and routes, including constants, inherited handlers, global prefix and versioning
@@ -104,16 +118,13 @@ In both cases it prints a warning for anything it cannot work out.
 - OpenAPI references to other files or URLs are not followed, and XML, text and binary bodies are left empty, with a warning.
 - A collection from an OpenAPI file is only as detailed as that file. NestJS Swagger documents leave out some rules, such as `ParseUUIDPipe`, that the source scan does pick up.
 
-## Planned
-
-- Web app
-
 ## Repository
 
 - `packages/core`: NestJS scanner, OpenAPI reader and Postman writer
 - `packages/cli`: command line tool
 - `packages/nestjs`: NestJS package
 - `packages/vscode`: VS Code extension
+- `packages/web`: web page
 - `examples/nest-sample`: NestJS app used in tests
 
 Run `pnpm install`, then `pnpm test` to build everything and run the tests. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.

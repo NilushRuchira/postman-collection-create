@@ -27,6 +27,14 @@
     "./postman": {
       "types": "./dist/postman/index.d.ts",
       "default": "./dist/postman/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./write": {
+      "types": "./dist/write.d.ts",
+      "default": "./dist/write.js"
     }
   },
   "files": [

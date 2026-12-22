@@ -40,3 +40,8 @@ export function humanize(name: string): string {
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+/** Turns a collection name into a safe file name, without an extension. */
+export function fileNameFor(name: string): string {
+  return name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'collection';
+}
