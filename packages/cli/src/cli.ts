@@ -1,10 +1,12 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   type ApiModel,
   buildCollection,
   buildEnvironment,
+  postmanFiles,
+  projectName,
   pushToPostman,
   readOpenApi,
   scanNestProject,
@@ -112,19 +114,12 @@ export async function run(
   }
 
   const name = values.name ?? model.title ?? (stats.isDirectory() ? projectName(source) : path.parse(source).name);
-  const fileName = name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'collection';
-  const directory = path.resolve(values.output);
-  mkdirSync(directory, { recursive: true });
-  const write = (suffix: string, content: unknown) => {
-    const file = path.join(directory, `${fileName}.${suffix}.json`);
-    writeFileSync(file, `${JSON.stringify(content, null, 2)}\n`);
-    output.log(`Wrote ${file}`);
-  };
-  output.log(`Found ${model.endpoints.length} requests`);
   const collection = buildCollection(model, name);
   const environment = values['no-env'] ? undefined : buildEnvironment(model, name);
-  write('postman_collection', collection);
-  if (environment) write('postman_environment', environment);
+  const files = postmanFiles(path.resolve(values.output), collection, environment);
+  files.write();
+  output.log(`Found ${model.endpoints.length} requests`);
+  for (const file of files.paths) output.log(`Wrote ${file}`);
 
   if (values.push) {
     try {
@@ -142,14 +137,4 @@ export async function run(
     }
   }
   return 0;
-}
-
-function projectName(project: string): string {
-  try {
-    const { name } = JSON.parse(readFileSync(path.join(project, 'package.json'), 'utf8'));
-    if (typeof name === 'string' && name) return name;
-  } catch {
-    // No readable package.json: use the folder name.
-  }
-  return path.basename(project);
 }

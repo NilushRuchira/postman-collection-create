@@ -5,15 +5,14 @@ import {
   type Decorator,
   type MethodDeclaration,
   Node,
-  type ParameterDeclaration,
   Project,
   SyntaxKind,
 } from 'ts-morph';
-import type { ApiModel, Body, Endpoint, Param } from '../model.js';
-import { findGlobalGuards, resolveAuth } from './auth.js';
+import type { ApiModel, Endpoint, Param } from '../model.js';
+import { createDescriber } from './describe.js';
 import { declarationsOf, evaluate } from './evaluate.js';
-import { exampleForType, fieldsOfType } from './examples.js';
-import { humanize, isRecord, pathValue, toText } from '../shared.js';
+import { type HandlerDetails, toEndpoint } from './handler.js';
+import { isRecord } from '../shared.js';
 
 const ROUTE_DECORATORS: Record<string, string> = {
   Get: 'GET',
@@ -35,8 +34,7 @@ interface AppConfig {
   versioning?: { type: 'uri' | 'header' | 'media' | 'custom'; key: string; defaultVersion: unknown };
 }
 
-/** Reads the endpoints of the NestJS project in `root` without running it. */
-export function scanNestProject(root: string): ApiModel {
+function loadProject(root: string): { project: Project; directory: string } {
   const directory = path.resolve(root).replaceAll('\\', '/');
   const tsConfigFilePath = `${directory}/tsconfig.json`;
   const project = existsSync(tsConfigFilePath)
@@ -49,7 +47,49 @@ export function scanNestProject(root: string): ApiModel {
     `!${directory}/**/*.d.ts`,
     `!${directory}/**/*.{spec,test,e2e-spec}.ts`,
   ]);
+  return { project, directory };
+}
+
+/** Reads the endpoints of the NestJS project in `root` without running it. */
+export function scanNestProject(root: string): ApiModel {
+  const { project, directory } = loadProject(root);
   return scanProject(project, directory);
+}
+
+export interface NestSource {
+  /** Details of a route handler, found by class and method name. */
+  describe(controller: string, handler: string): HandlerDetails | undefined;
+  warnings(): string[];
+}
+
+/** Opens a project to look up single handlers, for callers that know the routes already. */
+export function openNestSource(root: string): NestSource {
+  const { project } = loadProject(root);
+  const describer = createDescriber(project);
+  const classes = new Map<string, ClassDeclaration[]>();
+  for (const file of project.getSourceFiles()) {
+    if (file.isInNodeModules()) continue;
+    for (const declaration of file.getDescendantsOfKind(SyntaxKind.ClassDeclaration)) {
+      const name = declaration.getName();
+      if (name) classes.set(name, [...(classes.get(name) ?? []), declaration]);
+    }
+  }
+  const warnings = new Set<string>();
+  return {
+    describe(controller, handler) {
+      const candidates = (classes.get(controller) ?? []).flatMap((declaration) => {
+        const method = methodsOf(declaration).find((m) => m.getName() === handler);
+        return method ? [{ declaration, method }] : [];
+      });
+      const [first] = candidates;
+      if (!first) return undefined;
+      if (candidates.length > 1) {
+        warnings.add(`More than one class named ${controller} has ${handler}; used ${first.declaration.getSourceFile().getBaseName()}`);
+      }
+      return describer.describe(first.declaration, first.method);
+    },
+    warnings: () => [...warnings, ...describer.warnings()],
+  };
 }
 
 /** Same as {@link scanNestProject}, for a project that is already loaded. */
@@ -61,9 +101,8 @@ export function scanProject(project: Project, root = '/'): ApiModel {
   };
 
   const config = readAppConfig(project, warn);
-  const globalGuards = findGlobalGuards(project);
+  const describer = createDescriber(project);
   const endpoints: Endpoint[] = [];
-  const unknownGuards = new Set<string>();
 
   const files = project.getSourceFiles().filter((file) => !file.isInNodeModules());
   for (const file of files) {
@@ -72,10 +111,7 @@ export function scanProject(project: Project, root = '/'): ApiModel {
       if (decorator) endpoints.push(...scanController(controller, decorator));
     }
   }
-  for (const guard of unknownGuards) {
-    warnings.add(`Guard ${guard} was not recognised as authentication, so it adds no auth to requests`);
-  }
-  return { baseUrl: config.baseUrl, endpoints, warnings: [...warnings] };
+  return { baseUrl: config.baseUrl, endpoints, warnings: [...warnings, ...describer.warnings()] };
 
   function scanController(controller: ClassDeclaration, decorator: Decorator): Endpoint[] {
     const [argument] = decorator.getArguments();
@@ -89,21 +125,18 @@ export function scanProject(project: Project, root = '/'): ApiModel {
       warn(decorator, `Skipped ${controller.getName()}: its path is not a static value`);
       return [];
     }
-    const folder = humanize((controller.getName() ?? 'Default').replace(/Controller$/, '') || 'Default');
     return methodsOf(controller).flatMap((method) =>
-      scanMethod(controller, method, folder, basePaths, options.version),
+      scanMethod(controller, method, basePaths, options.version),
     );
   }
 
   function scanMethod(
     controller: ClassDeclaration,
     method: MethodDeclaration,
-    folder: string,
     basePaths: string[],
     controllerVersion: unknown,
   ): Endpoint[] {
-    const decorators = method.getDecorators();
-    const route = decorators.find((d) => Object.hasOwn(ROUTE_DECORATORS, d.getName()));
+    const route = method.getDecorators().find((d) => Object.hasOwn(ROUTE_DECORATORS, d.getName()));
     if (!route) return [];
     const [argument] = route.getArguments();
     const paths = argument ? toPaths(evaluate(argument)) : [''];
@@ -113,22 +146,8 @@ export function scanProject(project: Project, root = '/'): ApiModel {
     }
     if (route.getName() === 'All') warn(route, `${method.getName()} accepts every HTTP method; written as GET`);
 
-    const { auth, localLogin, unknownGuards: unknown } = resolveAuth(globalGuards, controller, decorators);
-    for (const guard of unknown) unknownGuards.add(guard);
-
-    const inputs = readInputs(method);
-    if (localLogin && !inputs.body) {
-      inputs.body = { kind: 'json', example: { username: 'user@example.com', password: 'Password123!' } };
-    }
-    const operation = evaluate(method.getDecorator('ApiOperation')?.getArguments()[0]);
-    const { summary, description: details } = isRecord(operation) ? operation : {};
-    const description =
-      typeof details === 'string'
-        ? details
-        : method.getJsDocs().map((doc) => doc.getDescription().trim()).join('\n\n');
+    const details = describer.describe(controller, method);
     const httpMethod = ROUTE_DECORATORS[route.getName()]!;
-    const name = typeof summary === 'string' && summary ? summary : humanize(method.getName());
-
     const methodVersion = evaluate(method.getDecorator('Version')?.getArguments()[0]);
     const version = methodVersion ?? controllerVersion ?? config.versioning?.defaultVersion;
     const versions = Array.isArray(version) ? version : [version];
@@ -138,29 +157,8 @@ export function scanProject(project: Project, root = '/'): ApiModel {
       basePaths.flatMap((base) =>
         paths.map((sub): Endpoint => {
           const { fullPath, headers } = buildPath(joinPath(base, sub), httpMethod, v);
-          const names = fullPath
-            .split('/')
-            .filter((segment) => segment.startsWith(':'))
-            .map((segment) => segment.slice(1));
-          return {
-            name: variants > 1 ? `${name} (${[typeof v === 'string' ? `v${v}` : '', fullPath].join(' ').trim()})` : name,
-            ...(description ? { description } : {}),
-            folder,
-            method: httpMethod,
-            path: fullPath,
-            pathParams: names.map(
-              (param) =>
-                inputs.pathParams.find((p) => p.name === param) ?? {
-                  name: param,
-                  value: pathValue(param, 'string'),
-                  optional: false,
-                },
-            ),
-            query: inputs.query,
-            headers: [...headers, ...inputs.headers],
-            ...(inputs.body ? { body: inputs.body } : {}),
-            auth,
-          };
+          const label = variants > 1 ? [typeof v === 'string' ? `v${v}` : '', fullPath].join(' ').trim() : '';
+          return toEndpoint(details, { method: httpMethod, path: fullPath, headers, label });
         }),
       ),
     );
@@ -285,112 +283,16 @@ function methodsOf(controller: ClassDeclaration): MethodDeclaration[] {
   return [...methods.values()];
 }
 
-interface Inputs {
-  pathParams: Param[];
-  query: Param[];
-  headers: Param[];
-  body?: Body;
-}
-
-function readInputs(method: MethodDeclaration): Inputs {
-  const inputs: Inputs = { pathParams: [], query: [], headers: [] };
-  let hasBody = false;
-  let example: unknown;
-  const bodyFields: Record<string, unknown> = {};
-
-  for (const parameter of method.getParameters()) {
-    for (const decorator of parameter.getDecorators()) {
-      const key = evaluate(decorator.getArguments()[0]);
-      const name = typeof key === 'string' ? key : undefined;
-      switch (decorator.getName()) {
-        case 'Param':
-          inputs.pathParams.push(...readParams(parameter, decorator, name, true));
-          break;
-        case 'Query':
-          inputs.query.push(...readParams(parameter, decorator, name, false));
-          break;
-        case 'Headers':
-          if (name && name.toLowerCase() !== 'authorization') {
-            inputs.headers.push(...readParams(parameter, decorator, name, false));
-          }
-          break;
-        case 'Body':
-          hasBody = true;
-          if (name) bodyFields[name] = exampleForType(parameter.getType(), parameter, name);
-          else example = exampleForType(parameter.getType(), parameter) ?? {};
-          break;
-      }
-    }
-  }
-
-  const files = uploadFields(method);
-  const fields = isRecord(example) ? { ...example, ...bodyFields } : bodyFields;
-  if (files.length > 0) {
-    inputs.body = {
-      kind: 'form',
-      files,
-      fields: Object.entries(fields)
-        .filter(([name]) => !files.includes(name))
-        .map(([name, value]) => ({ name, value: toText(value) })),
-    };
-  } else if (hasBody) {
-    inputs.body = { kind: 'json', example: example !== undefined && !isRecord(example) ? example : fields };
-  }
-  return inputs;
-}
-
-function readParams(
-  parameter: ParameterDeclaration,
-  decorator: Decorator,
-  name: string | undefined,
-  inPath: boolean,
-): Param[] {
-  const type = parameter.getType();
-  if (name) {
-    const pipes = decorator.getArguments().slice(1).map((pipe) => pipe.getText()).join(' ');
-    const isUuid = pipes.includes('ParseUUIDPipe');
-    const value = isUuid ? exampleForType(type, parameter, 'uuid') : exampleForType(type, parameter, name);
-    const optional =
-      parameter.isOptional() || type.isNullable() || /DefaultValuePipe|optional:\s*true/.test(pipes);
-    return [{ name, value: inPath ? pathValue(name, toText(value)) : toText(value), optional }];
-  }
-  return (fieldsOfType(type, parameter) ?? []).map((field) => ({
-    name: field.name,
-    value: inPath ? pathValue(field.name, toText(field.value)) : toText(field.value),
-    optional: field.optional,
-  }));
-}
-
-function uploadFields(method: MethodDeclaration): string[] {
-  const interceptors = (method.getDecorator('UseInterceptors')?.getArguments() ?? []).filter(Node.isCallExpression);
-  return interceptors.flatMap((call) => {
-    const value = evaluate(call.getArguments()[0]);
-    switch (call.getExpression().getText()) {
-      case 'FileInterceptor':
-        return [typeof value === 'string' ? value : 'file'];
-      case 'FilesInterceptor':
-        return [typeof value === 'string' ? value : 'files'];
-      case 'AnyFilesInterceptor':
-        return ['files'];
-      case 'FileFieldsInterceptor':
-        return (Array.isArray(value) ? value : []).flatMap((field) =>
-          isRecord(field) && typeof field.name === 'string' ? [field.name] : [],
-        );
-      default:
-        return [];
-    }
-  });
-}
-
 function toPaths(value: unknown): string[] | undefined {
   const paths = Array.isArray(value) ? value : [value];
   return paths.every((p) => typeof p === 'string') ? paths : undefined;
 }
 
 /** Joins path parts and reduces `:id(\\d+)` and `:id?` to `:id`. */
-function joinPath(...parts: string[]): string {
+export function joinPath(...parts: string[]): string {
   const segments = parts
-    .flatMap((part) => part.split('/'))
+    // Express 5 writes optional parts as `users{/:id}`.
+    .flatMap((part) => part.replace(/[{}]/g, '').split('/'))
     .filter(Boolean)
     .map((segment) => segment.replace(/^(:\w+)(\(.*\))?[?*+]?$/, '$1'));
   return `/${segments.join('/')}`;
