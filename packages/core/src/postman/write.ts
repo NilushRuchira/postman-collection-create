@@ -26,7 +26,7 @@ export function buildEnvironment(model: ApiModel, name: string) {
       variable('baseUrl', model.baseUrl),
       ...(uses('bearer') ? [variable('token', '', 'secret')] : []),
       ...(uses('basic') ? [variable('username'), variable('password', '', 'secret')] : []),
-      ...(uses('apikey') ? [variable('apiKey', '', 'secret')] : []),
+      ...(uses('apikey') || JSON.stringify(model.endpoints).includes('{{apiKey}}') ? [variable('apiKey', '', 'secret')] : []),
     ],
     _postman_variable_scope: 'environment',
   };
@@ -40,7 +40,7 @@ function buildItem(endpoint: Endpoint) {
     request: {
       method: endpoint.method,
       ...(endpoint.description ? { description: endpoint.description } : {}),
-      auth: buildAuth(endpoint.auth),
+      auth: buildAuth(endpoint),
       header: endpoint.headers.map(toEntry),
       url: {
         raw: `{{baseUrl}}${endpoint.path}${queryText ? `?${queryText}` : ''}`,
@@ -69,18 +69,20 @@ function buildBody(body: NonNullable<Endpoint['body']>) {
       options: { raw: { language: 'json' } },
     };
   }
+  const fields = body.fields.map(({ name, value }) => ({ key: name, value, type: 'text' }));
+  if (body.kind === 'urlencoded') return { mode: 'urlencoded', urlencoded: fields };
   return {
     mode: 'formdata',
     formdata: [
       ...body.files.map((key) => ({ key, type: 'file', src: [] })),
-      ...body.fields.map(({ name, value }) => ({ key: name, value, type: 'text' })),
+      ...fields,
     ],
   };
 }
 
-function buildAuth(kind: AuthKind) {
+function buildAuth({ auth, apiKey }: Endpoint) {
   const entry = (key: string, value: string) => ({ key, value, type: 'string' });
-  switch (kind) {
+  switch (auth) {
     case 'none':
       return { type: 'noauth' };
     case 'bearer':
@@ -90,7 +92,11 @@ function buildAuth(kind: AuthKind) {
     case 'apikey':
       return {
         type: 'apikey',
-        apikey: [entry('key', 'x-api-key'), entry('value', '{{apiKey}}'), entry('in', 'header')],
+        apikey: [
+          entry('key', apiKey?.name ?? 'x-api-key'),
+          entry('value', '{{apiKey}}'),
+          entry('in', apiKey?.in ?? 'header'),
+        ],
       };
   }
 }

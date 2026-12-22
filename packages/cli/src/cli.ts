@@ -1,16 +1,18 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { buildCollection, buildEnvironment, scanNestProject } from 'postman-collection-create-core';
+import { type ApiModel, buildCollection, buildEnvironment, readOpenApi, scanNestProject } from 'postman-collection-create-core';
 
-const HELP = `Usage: postman-collection-create [project] [options]
+const HELP = `Usage: postman-collection-create [source] [options]
 
-Reads the NestJS project in [project] (default: current folder) and writes a
-Postman collection and environment. Existing output files are overwritten.
+Writes a Postman collection and environment. Existing output files are
+overwritten. [source] is one of:
+  - a NestJS project folder (default: current folder)
+  - an OpenAPI 3.x or Swagger 2.0 file, in JSON or YAML
 
 Options:
   -o, --output <dir>     Output folder (default: ./postman)
-  -n, --name <name>      Collection name (default: name in package.json)
+  -n, --name <name>      Collection name (default: package.json name or API title)
       --base-url <url>   Value of the baseUrl variable
       --no-env           Do not write the environment file
   -h, --help             Show this help
@@ -52,25 +54,32 @@ export function run(args: string[], output: Output = console): number {
     return 0;
   }
   if (positionals.length > 1) {
-    output.error(`Expected one project folder, got ${positionals.length}\n\n${HELP}`);
+    output.error(`Expected one source, got ${positionals.length}\n\n${HELP}`);
     return 2;
   }
 
-  const project = path.resolve(positionals[0] ?? '.');
-  if (!statSync(project, { throwIfNoEntry: false })?.isDirectory()) {
-    output.error(`Project folder not found: ${project}`);
+  const source = path.resolve(positionals[0] ?? '.');
+  const stats = statSync(source, { throwIfNoEntry: false });
+  if (!stats) {
+    output.error(`Source not found: ${source}`);
     return 1;
   }
 
-  const model = scanNestProject(project);
+  let model: ApiModel;
+  try {
+    model = stats.isDirectory() ? scanNestProject(source) : readOpenApi(readFileSync(source, 'utf8'));
+  } catch (error) {
+    output.error(`Could not read ${source}: ${(error as Error).message}`);
+    return 1;
+  }
   if (values['base-url']) model.baseUrl = values['base-url'].replace(/\/+$/, '');
   for (const warning of model.warnings) output.error(`warning: ${warning}`);
   if (model.endpoints.length === 0) {
-    output.error(`No NestJS endpoints found in ${project}`);
+    output.error(`No ${stats.isDirectory() ? 'NestJS ' : ''}endpoints found in ${source}`);
     return 1;
   }
 
-  const name = values.name ?? projectName(project);
+  const name = values.name ?? model.title ?? (stats.isDirectory() ? projectName(source) : path.parse(source).name);
   const fileName = name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'collection';
   const directory = path.resolve(values.output);
   mkdirSync(directory, { recursive: true });

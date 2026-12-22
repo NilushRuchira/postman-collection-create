@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +40,19 @@ it('generates a collection and environment for the sample app', () => {
 it('honours --name and --no-env', () => {
   expect(run([sample, '-o', directory, '--name', 'My API', '--no-env'], output)).toBe(0);
   expect(readdirSync(directory)).toEqual(['My-API.postman_collection.json']);
+});
+
+it('converts an OpenAPI file, named after its title', () => {
+  const file = path.join(directory, 'spec.yaml');
+  writeFileSync(file, 'openapi: 3.0.0\ninfo: { title: Pet Shop }\nservers: [{ url: https://x.test }]\npaths: { /pets: { get: {} } }\n');
+  expect(run([file, '-o', path.join(directory, 'out')], output)).toBe(0);
+  expect(readdirSync(path.join(directory, 'out'))).toEqual([
+    'Pet-Shop.postman_collection.json',
+    'Pet-Shop.postman_environment.json',
+  ]);
+  writeFileSync(file, 'openapi: [');
+  expect(run([file, '-o', directory], output)).toBe(1);
+  expect(lines.at(-1)).toContain('Could not read');
 });
 
 it('fails clearly on bad input', () => {
