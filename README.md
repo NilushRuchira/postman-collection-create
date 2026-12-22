@@ -41,6 +41,33 @@ node packages/cli/dist/bin.js path/to/nest-project --push --workspace <id>
 
 For Postman's EU region, set `POSTMAN_API_URL` to `https://api.eu.postman.com`.
 
+## Use it inside a NestJS app
+
+The `postman-collection-create-nestjs` package takes the routes from the running app, so it also covers paths set at runtime and `RouterModule` prefixes. It works with NestJS 11 and 12, on Express and Fastify.
+
+```ts
+import { PostmanModule } from 'postman-collection-create-nestjs';
+
+const app = await NestFactory.create(AppModule);
+PostmanModule.setup(app); // before app.listen()
+await app.listen(3000);
+```
+
+Each time the app starts, this updates the files in `./postman` if anything changed. It is off when `NODE_ENV` is `production`. Errors are logged and never stop the app.
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `enabled` | Turn it on or off | off in production |
+| `name` | Collection name | `name` in `package.json` |
+| `baseUrl` | Value of the `baseUrl` variable | the address the app listens on |
+| `output` | Output folder | `./postman` |
+| `sourceRoot` | Folder with the app's TypeScript source | current folder |
+| `push` | `{ workspace }`: also push to Postman when something changed. Reads `POSTMAN_API_KEY`. | off |
+
+Params, bodies and auth still come from the TypeScript source. Without it, requests only have a method and URL. Reading the source can keep the app busy for a few seconds after it starts.
+
+To get the documents without writing files, call `await PostmanModule.createDocuments(app)` after `app.init()`.
+
 ## What it reads from NestJS source
 
 - Controllers and routes, including constants, inherited handlers, global prefix and versioning
@@ -57,8 +84,8 @@ In both cases it prints a warning for anything it cannot work out.
 
 ## Known limits
 
-- Routes whose path is only known at runtime are skipped, with a warning.
-- `RouterModule` prefixes and custom versioning are not applied, with a warning.
+- The command line tool skips routes whose path is only known at runtime, and does not apply `RouterModule` prefixes. It warns about both; the NestJS package handles them.
+- Custom versioning is not applied.
 - Auth detection relies on names, so check requests that use unusually named guards. API keys are sent as `x-api-key`.
 - `@All()` routes are written as `GET`.
 - OpenAPI references to other files or URLs are not followed, and XML, text and binary bodies are left empty, with a warning.
@@ -66,13 +93,13 @@ In both cases it prints a warning for anything it cannot work out.
 
 ## Planned
 
-- Runtime route discovery
-- NestJS module, VS Code extension and web app
+- VS Code extension and web app
 
 ## Repository
 
 - `packages/core`: NestJS scanner, OpenAPI reader and Postman writer
 - `packages/cli`: command line tool
+- `packages/nestjs`: NestJS package
 - `examples/nest-sample`: NestJS app used in tests
 
 Run `pnpm test` to build everything and run the tests. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.

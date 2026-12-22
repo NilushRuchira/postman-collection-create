@@ -94,6 +94,10 @@ describe('paths', () => {
   });
 });
 
+it('reads Express 5 optional path groups', () => {
+  expect(paths(`@Controller('u') class A { @Get('list{/:id}') x() {} }`)).toEqual(['GET /u/list/:id']);
+});
+
 describe('inputs', () => {
   it('reads path, query and header params', () => {
     const [endpoint] = scan(
