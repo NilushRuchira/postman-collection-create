@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
@@ -6,10 +6,8 @@ import {
   buildCollection,
   buildEnvironment,
   postmanFiles,
-  projectName,
   pushToPostman,
-  readOpenApi,
-  scanNestProject,
+  readSource,
 } from 'postman-collection-create-core';
 
 const HELP = `Usage: postman-collection-create [source] [options]
@@ -93,27 +91,22 @@ export async function run(
   }
 
   const source = path.resolve(positionals[0] ?? '.');
-  const stats = statSync(source, { throwIfNoEntry: false });
-  if (!stats) {
-    output.error(`Source not found: ${source}`);
-    return 1;
-  }
-
   let model: ApiModel;
+  let defaultName: string;
   try {
-    model = stats.isDirectory() ? scanNestProject(source) : readOpenApi(readFileSync(source, 'utf8'));
+    ({ model, name: defaultName } = readSource(source));
   } catch (error) {
-    output.error(`Could not read ${source}: ${(error as Error).message}`);
+    output.error((error as Error).message);
     return 1;
   }
   if (values['base-url']) model.baseUrl = values['base-url'].replace(/\/+$/, '');
   for (const warning of model.warnings) output.error(`warning: ${warning}`);
   if (model.endpoints.length === 0) {
-    output.error(`No ${stats.isDirectory() ? 'NestJS ' : ''}endpoints found in ${source}`);
+    output.error(`No endpoints found in ${source}`);
     return 1;
   }
 
-  const name = values.name ?? model.title ?? (stats.isDirectory() ? projectName(source) : path.parse(source).name);
+  const name = values.name ?? defaultName;
   const collection = buildCollection(model, name);
   const environment = values['no-env'] ? undefined : buildEnvironment(model, name);
   const files = postmanFiles(path.resolve(values.output), collection, environment);

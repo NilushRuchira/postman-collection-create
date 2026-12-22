@@ -59,7 +59,7 @@ it('fails clearly on bad input', async () => {
   expect(await run(['--nope'], output)).toBe(2);
   expect(await run([path.join(directory, 'missing')], output)).toBe(1);
   expect(await run([directory], output)).toBe(1);
-  expect(lines.at(-1)).toContain('No NestJS endpoints found');
+  expect(lines.at(-1)).toContain('No endpoints found');
 });
 
 it('needs a key and a workspace before pushing', async () => {
