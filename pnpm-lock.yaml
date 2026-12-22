@@ -100,6 +100,15 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/web:
+    devDependencies:
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      postman-collection-create-core:
+        specifier: workspace:*
+        version: link:../core
+
 packages:
 
   '@azure/abort-controller@2.2.0':
