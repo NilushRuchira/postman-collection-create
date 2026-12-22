@@ -1,0 +1,6 @@
+**
+!dist/*.js
+!dist/*.txt
+!package.json
+!README.md
+!LICENSE

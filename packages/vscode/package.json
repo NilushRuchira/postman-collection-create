@@ -1,0 +1,99 @@
+{
+  "name": "postman-collection-create-vscode",
+  "displayName": "Postman Collection Create",
+  "description": "Generate a Postman collection from NestJS source code or an OpenAPI file",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "nilushruchira",
+  "license": "MIT",
+  "author": "Nilush Ruchira",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NilushRuchira/postman-collection-create.git",
+    "directory": "packages/vscode"
+  },
+  "homepage": "https://github.com/NilushRuchira/postman-collection-create#readme",
+  "bugs": {
+    "url": "https://github.com/NilushRuchira/postman-collection-create/issues"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "postman",
+    "nestjs",
+    "openapi",
+    "swagger"
+  ],
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "The output folder setting of an untrusted workspace is ignored.",
+      "restrictedConfigurations": [
+        "postmanCollection.output"
+      ]
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "postmanCollection.generate",
+        "title": "Generate Postman Collection",
+        "category": "Postman Collection"
+      },
+      {
+        "command": "postmanCollection.push",
+        "title": "Push Collection to Postman",
+        "category": "Postman Collection"
+      },
+      {
+        "command": "postmanCollection.forgetKey",
+        "title": "Forget Postman API Key",
+        "category": "Postman Collection"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "postmanCollection.generate",
+          "when": "explorerResourceIsFolder || resourceExtname =~ /^\\.(json|ya?ml)$/",
+          "group": "7_modification"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Postman Collection Create",
+      "properties": {
+        "postmanCollection.output": {
+          "type": "string",
+          "default": "postman",
+          "description": "Folder for generated files, relative to the workspace folder.",
+          "scope": "resource"
+        },
+        "postmanCollection.apiUrl": {
+          "type": "string",
+          "default": "https://api.getpostman.com",
+          "description": "Postman API address. Use https://api.eu.postman.com for the EU region.",
+          "scope": "application"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "package": "pnpm build && vsce package --no-dependencies",
+    "test:vscode": "node test/run-in-vscode.mjs"
+  },
+  "devDependencies": {
+    "@types/vscode": "~1.101.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "postman-collection-create-core": "workspace:*"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "rootDir": "src", "noEmit": true, "lib": ["ES2024", "DOM", "DOM.Iterable", "DOM.AsyncIterable"], "types": [] },
+  "include": ["src"]
+}

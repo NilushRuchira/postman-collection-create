@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- connect-src 'none': the page cannot send the visitor's code anywhere. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Postman Collection Create</title>
+    <meta name="description" content="Turn a NestJS project or an OpenAPI file into a Postman collection, in your browser." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Turn your API code into a Postman collection</h1>
+      <p class="lead">Choose a NestJS project folder or an OpenAPI file. Your code is read in this browser tab and is never uploaded.</p>
+
+      <div id="drop">
+        <p>Drop a project folder or an OpenAPI file here</p>
+        <div class="buttons">
+          <button id="pick-folder" type="button">Choose folder</button>
+          <button id="pick-file" type="button" class="secondary">Choose OpenAPI file</button>
+        </div>
+        <input id="folder" type="file" webkitdirectory hidden />
+        <input id="file" type="file" accept=".json,.yaml,.yml" hidden />
+      </div>
+      <p id="status" role="status"></p>
+
+      <div id="result" hidden>
+        <div class="fields">
+          <label>Collection name <input id="name" autocomplete="off" /></label>
+          <label>Base URL <input id="base-url" autocomplete="off" spellcheck="false" /></label>
+        </div>
+        <div class="buttons">
+          <button id="download-collection" type="button">Download collection</button>
+          <button id="download-environment" type="button" class="secondary">Download environment</button>
+        </div>
+        <details id="warnings">
+          <summary id="warning-count"></summary>
+          <ul id="warning-list"></ul>
+        </details>
+        <div id="requests"></div>
+      </div>
+    </main>
+    <footer>
+      <a href="https://github.com/NilushRuchira/postman-collection-create">Source code and documentation</a>
+      <a href="licenses.txt">Licenses</a>
+    </footer>
+  </body>
+</html>

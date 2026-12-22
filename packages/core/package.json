@@ -1,0 +1,54 @@
+{
+  "name": "postman-collection-create-core",
+  "version": "0.1.0",
+  "description": "Reads API endpoints from source code and builds Postman collections",
+  "license": "MIT",
+  "author": "Nilush Ruchira",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NilushRuchira/postman-collection-create.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/NilushRuchira/postman-collection-create#readme",
+  "bugs": "https://github.com/NilushRuchira/postman-collection-create/issues",
+  "keywords": [
+    "postman",
+    "postman-collection",
+    "nestjs",
+    "api",
+    "openapi"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./postman": {
+      "types": "./dist/postman/index.d.ts",
+      "default": "./dist/postman/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./write": {
+      "types": "./dist/write.d.ts",
+      "default": "./dist/write.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "ts-morph": "^29.0.1",
+    "yaml": "^2.9.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
