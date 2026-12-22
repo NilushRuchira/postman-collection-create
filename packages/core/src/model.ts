@@ -1,5 +1,7 @@
 /** Framework-neutral description of an API. Scanners produce it, writers consume it. */
 export interface ApiModel {
+  /** Name of the API, when the source states one. */
+  title?: string;
   baseUrl: string;
   endpoints: Endpoint[];
   /** Things the scanner could not work out and the user should check. */
@@ -21,6 +23,8 @@ export interface Endpoint {
   headers: Param[];
   body?: Body;
   auth: AuthKind;
+  /** Where to send the key when `auth` is `apikey`. Defaults to an `x-api-key` header. */
+  apiKey?: { name: string; in: 'header' | 'query' };
 }
 
 export interface Param {
@@ -31,4 +35,5 @@ export interface Param {
 
 export type Body =
   | { kind: 'json'; example: unknown }
+  | { kind: 'urlencoded'; fields: { name: string; value: string }[] }
   | { kind: 'form'; fields: { name: string; value: string }[]; files: string[] };

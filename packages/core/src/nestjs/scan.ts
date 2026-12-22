@@ -13,6 +13,7 @@ import type { ApiModel, Body, Endpoint, Param } from '../model.js';
 import { findGlobalGuards, resolveAuth } from './auth.js';
 import { declarationsOf, evaluate } from './evaluate.js';
 import { exampleForType, fieldsOfType } from './examples.js';
+import { humanize, isRecord, pathValue, toText } from '../shared.js';
 
 const ROUTE_DECORATORS: Record<string, string> = {
   Get: 'GET',
@@ -381,16 +382,6 @@ function uploadFields(method: MethodDeclaration): string[] {
   });
 }
 
-/** Placeholder for a path parameter: an unknown id is more often "1" than "string". */
-function pathValue(name: string, value: string): string {
-  return value === 'string' && /id$/i.test(name) ? '1' : value;
-}
-
-function toText(value: unknown): string {
-  if (Array.isArray(value)) return value.map(toText).join(',');
-  return typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value ?? '');
-}
-
 function toPaths(value: unknown): string[] | undefined {
   const paths = Array.isArray(value) ? value : [value];
   return paths.every((p) => typeof p === 'string') ? paths : undefined;
@@ -403,17 +394,4 @@ function joinPath(...parts: string[]): string {
     .filter(Boolean)
     .map((segment) => segment.replace(/^(:\w+)(\(.*\))?[?*+]?$/, '$1'));
   return `/${segments.join('/')}`;
-}
-
-function humanize(name: string): string {
-  const words = name
-    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-    .replace(/[_-]+/g, ' ')
-    .trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

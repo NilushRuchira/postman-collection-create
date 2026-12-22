@@ -6,10 +6,9 @@ import {
   type Symbol as MorphSymbol,
   type Type,
 } from 'ts-morph';
+import { fitLength, SAMPLE_DATE, SAMPLE_UUID, sampleString } from '../shared.js';
 import { declarationsOf, evaluate } from './evaluate.js';
 
-const SAMPLE_DATE = '2026-01-01T00:00:00.000Z';
-const SAMPLE_UUID = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
 const MAX_DEPTH = 8;
 
 export interface ExampleField {
@@ -54,7 +53,7 @@ function build(type: Type, at: Node, name: string, decorators: Decorator[], stac
     const declaration = target.getSymbol()?.getDeclarations().find(Node.isEnumDeclaration);
     return declaration?.getMembers()[0]?.getValue() ?? null;
   }
-  if (target.isString() || target.isTemplateLiteral()) return stringFor(name);
+  if (target.isString() || target.isTemplateLiteral()) return sampleString(name);
   if (target.isNumber()) return 1;
   if (target.isBigInt()) return '1';
   if (target.isTuple()) {
@@ -202,9 +201,7 @@ function fromDecorators(type: Type, name: string, decorators: Decorator[]): unkn
   if (type.isString() || has('IsString')) {
     const min = argument(decorators, 'MinLength') ?? argument(decorators, 'Length');
     const max = argument(decorators, 'MaxLength') ?? argument(decorators, 'Length', 1);
-    let text = stringFor(name);
-    if (typeof min === 'number' && text.length < min) text = text.padEnd(min, text);
-    return typeof max === 'number' ? text.slice(0, max) : text;
+    return fitLength(sampleString(name), min, max);
   }
   return undefined;
 }
@@ -213,14 +210,4 @@ function literalValue(type: Type): unknown {
   if (type.isBooleanLiteral()) return type.getText() === 'true';
   const value = type.getLiteralValue();
   return typeof value === 'object' ? null : value;
-}
-
-function stringFor(name: string): string {
-  if (/email/i.test(name)) return 'user@example.com';
-  if (/password/i.test(name)) return 'Password123!';
-  if (/phone|mobile/i.test(name)) return '+14155552671';
-  if (/ur[il]$/i.test(name)) return 'https://example.com';
-  if (/uuid|guid/i.test(name)) return SAMPLE_UUID;
-  if (/(date|At)$/.test(name)) return SAMPLE_DATE;
-  return 'string';
 }
