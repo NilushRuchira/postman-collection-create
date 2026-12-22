@@ -65,6 +65,23 @@ describe('paths', () => {
     expect(model.endpoints.map((e) => e.path)).toEqual(['/health', '/api/raw', '/raw']);
   });
 
+  it.each([
+    ['3001', 3001],
+    ['process.env.PORT || 3001', 3001],
+    ["parseInt(process.env.PORT ?? '3001', 10)", 3001],
+    ["config.get<number>('PORT', 3001)", 3001],
+  ])('finds the default port in %s, directly or through a variable', (expression, port) => {
+    const url = `http://localhost:${port}`;
+    expect(scan(`NestFactory; app.listen(${expression});`).baseUrl).toBe(url);
+    expect(scan(`NestFactory; const port = ${expression}; app.listen(port);`).baseUrl).toBe(url);
+  });
+
+  it('warns when the port is unknown', () => {
+    const model = scan('NestFactory; app.listen(process.env.PORT);');
+    expect(model.baseUrl).toBe('http://localhost:3000');
+    expect(model.warnings.join()).toContain('Port is not a static value');
+  });
+
   it('applies URI and header versioning', () => {
     const controller = `@Controller({ path: 'a', version: '1' }) class A {
       @Get() x() {} @Version(['2', '3']) @Get('y') y() {} @Version(VERSION_NEUTRAL) @Get('z') z() {} }`;

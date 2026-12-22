@@ -11,7 +11,7 @@ import {
 } from 'ts-morph';
 import type { ApiModel, Body, Endpoint, Param } from '../model.js';
 import { findGlobalGuards, resolveAuth } from './auth.js';
-import { evaluate } from './evaluate.js';
+import { declarationsOf, evaluate } from './evaluate.js';
 import { exampleForType, fieldsOfType } from './examples.js';
 
 const ROUTE_DECORATORS: Record<string, string> = {
@@ -240,17 +240,34 @@ function readAppConfig(project: Project, warn: Warn): AppConfig {
           defaultVersion: values.defaultVersion,
         };
       } else if (callee.getName() === 'listen' && first && file.getText().includes('NestFactory')) {
-        const literals = Node.isNumericLiteral(first)
-          ? [first]
-          : first.getDescendantsOfKind(SyntaxKind.NumericLiteral);
-        const port = literals.at(-1)?.getLiteralValue() ?? evaluate(first);
-        if (typeof port === 'number') config.baseUrl = `http://localhost:${port}`;
+        const port = findPort(first);
+        if (port) config.baseUrl = `http://localhost:${port}`;
+        else warn(call, `Port is not a static value; baseUrl is set to ${config.baseUrl}`);
       } else if (callee.getText() === 'RouterModule.register') {
         warn(call, 'RouterModule prefixes are not supported yet, so they are missing from request URLs');
       }
     }
   }
   return config;
+}
+
+/** Default port in expressions such as `process.env.PORT ?? 3000`, following variables. */
+function findPort(node: Node, depth = 0): number | undefined {
+  if (depth > 20) return undefined;
+  if (Node.isNumericLiteral(node) || Node.isStringLiteral(node)) {
+    const port = Number(node.getLiteralValue());
+    return Number.isInteger(port) && port > 0 && port <= 65535 ? port : undefined;
+  }
+  if (Node.isIdentifier(node)) {
+    const declaration = declarationsOf(node).find(Node.isVariableDeclaration);
+    const initializer = declaration?.getInitializer();
+    return initializer && findPort(initializer, depth + 1);
+  }
+  // The second argument of parseInt is the radix, not a port.
+  const isParseInt = Node.isCallExpression(node) && /(^|\.)parseInt$/.test(node.getExpression().getText());
+  const children = isParseInt ? node.getArguments().slice(0, 1) : node.forEachChildAsArray();
+  // Fallbacks come last, so the last match is the default.
+  return children.map((child) => findPort(child, depth + 1)).findLast((port) => port !== undefined);
 }
 
 /** Route handlers of a controller, including those inherited from base classes. */
